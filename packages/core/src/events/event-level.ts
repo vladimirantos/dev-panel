@@ -1,0 +1,1 @@
+export type EventLevel = 'debug' | 'info' | 'warning' | 'error';
