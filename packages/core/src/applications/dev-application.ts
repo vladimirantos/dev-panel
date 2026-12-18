@@ -1,4 +1,4 @@
-export interface DevApplication {
+export interface DevPanelApplication {
     readonly id: string;
     readonly name: string;
     readonly version?: string;

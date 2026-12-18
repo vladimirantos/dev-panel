@@ -1,11 +1,11 @@
-import type { DevApplication } from "../applications/dev-application";
+import type { DevPanelApplication } from "../applications/dev-application";
 import type { DevEvent } from "../events/dev-event";
 import type { DevEventInput } from "../events/dev-event-input";
 import { EventStore } from "../events/event-store";
 import type { EventStoreListener } from "../events/event-store-change";
 
 export class DevPanelHub {
-	private readonly applications = new Map<string, DevApplication>();
+	private readonly applications = new Map<string, DevPanelApplication>();
 	private readonly eventStore: EventStore;
 	private nextEventId = 1;
 
@@ -13,11 +13,11 @@ export class DevPanelHub {
 		this.eventStore = new EventStore(capacity);
 	}
 
-	getApplications(): readonly DevApplication[] {
+	getApplications(): readonly DevPanelApplication[] {
 		return [...this.applications.values()];
 	}
 
-	getApplication(id: string): DevApplication | undefined {
+	getApplication(id: string): DevPanelApplication | undefined {
 		return this.applications.get(id);
 	}
 
@@ -25,7 +25,7 @@ export class DevPanelHub {
 		return this.applications.has(id);
 	}
 
-	register(application: DevApplication): void {
+	register(application: DevPanelApplication): void {
 		if(!application.id.trim()) {
 			throw new Error('Application ID must not be empty.');
 		}
