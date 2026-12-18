@@ -1,3 +1,5 @@
+import { Terminal } from "lucide";
+import { createIcon } from "./components/icon";
 import { styles } from "./styles";
 import { Toolbar } from "./toolbar/toolbar";
 
@@ -17,11 +19,7 @@ export class DevPanelUI {
 		this.toolbar.addWidget({
 			id: 'dev-panel',
 			title: 'DevPanel',
-			render: () => {
-				const element = document.createElement('span');
-				element.textContent = 'DevPanel';
-				return element;
-			}
+			render: () => createIcon(Terminal, 18)
 		});
 
 		this.render();

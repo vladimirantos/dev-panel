@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "start:dev": "npm run dev -w @dev-panel/playground-vanilla"
   },
   "workspaces": [
     "packages/*",

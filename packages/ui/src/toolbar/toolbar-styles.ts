@@ -27,6 +27,15 @@ export const toolbarStyles = `
 		white-space: nowrap;
 	}
 
+	.toolbar-widget[data-widget-id="dev-panel"] {
+		color: var(--dev-panel-color-accent);
+	}
+
+	.icon {
+		display: block;
+		flex-shrink: 0;
+	}
+
 	button.toolbar-widget {
 		cursor: pointer;
 		transition: background-color 120ms ease;

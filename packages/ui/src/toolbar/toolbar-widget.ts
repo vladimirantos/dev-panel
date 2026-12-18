@@ -2,7 +2,7 @@ export interface ToolbarWidget {
 	readonly id: string;
 	readonly title: string;
 
-	render(): HTMLElement;
+	render(): Element;
 	renderPopover?(): HTMLElement;
 	onClick?(): void;
 	destroy?(): void;
