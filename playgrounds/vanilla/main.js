@@ -1,4 +1,5 @@
 import { createDevPanel } from "@dev-panel/core";
+import { DevPanelUI } from "@dev-panel/ui";
 
 const devPanel = createDevPanel({
 	id: 'vanilla',
@@ -24,3 +25,7 @@ document.getElementById('warning').addEventListener('click', () => {
 document.getElementById('error').addEventListener('click', () => {
 	console.log(devPanel.error('Payment failed', new Error('Connection timeout')));
 });
+
+
+const ui = new DevPanelUI();
+ui.mount();
