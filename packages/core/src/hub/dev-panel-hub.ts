@@ -4,6 +4,18 @@ import type { DevEventInput } from "../events/dev-event-input";
 import { EventStore } from "../events/event-store";
 import type { EventStoreListener } from "../events/event-store-change";
 
+const HUB_KEY = Symbol.for('@dev-panel/core/hub/v1');
+const DEFAULT_CAPACITY = 1000;
+
+type DevPanelGlobal = typeof globalThis & {
+	[HUB_KEY]?: DevPanelHub;
+};
+
+export function getDevPanelHub(): DevPanelHub {
+	const globalObj = globalThis as DevPanelGlobal;
+	return globalObj[HUB_KEY] ??= new DevPanelHub(DEFAULT_CAPACITY);
+}
+
 export class DevPanelHub {
 	private readonly applications = new Map<string, DevPanelApplication>();
 	private readonly eventStore: EventStore;

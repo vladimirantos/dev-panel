@@ -2,7 +2,12 @@ import type { DevPanelApplication } from "./applications/dev-application";
 import type { DevEvent } from "./events/dev-event";
 import type { DevEventInput } from "./events/dev-event-input";
 import type { EventLevel } from "./events/event-level";
-import type { DevPanelHub } from "./hub/dev-panel-hub";
+import { getDevPanelHub, type DevPanelHub } from "./hub/dev-panel-hub";
+
+export function createDevPanel(application: DevPanelApplication): DevPanel {
+	const hub = getDevPanelHub();
+	return new DevPanel(hub, application);
+}
 
 export class DevPanel {
 	private destroyed = false;
