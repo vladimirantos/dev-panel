@@ -77,20 +77,21 @@ describe('Toolbar', () => {
 	}
 
 	it('keeps the same toggle last across registration and clearing', () => {
-		const button = root().children[0];
+		const button = root().children.at(-1);
 		expect(button).toBeInstanceOf(TestButton);
 		toolbar.addWidget(createWidget());
 		toolbar.addWidget(createWidget('apps'));
-		expect(root().children.map(child => child.dataset.widgetId)).toEqual(['errors', 'apps', undefined]);
+		expect(root().children.map(child => child.dataset.widgetId)).toEqual([undefined, 'errors', 'apps', undefined]);
 		expect(root().children.at(-1)).toBe(button);
 		toolbar.clear();
 		toolbar.addWidget(createWidget());
-		expect(root().children).toHaveLength(2);
+		expect(root().children).toHaveLength(3);
+		expect(root().children[0]).toBe(toolbar.dragHandle);
 		expect(root().children.at(-1)).toBe(button);
 	});
 
 	it('keeps the icon and accessible state in sync without redundant renders', () => {
-		const button = root().children[0] as TestButton;
+		const button = root().children.at(-1) as TestButton;
 		function check(minimized: boolean) {
 			const title = minimized ? 'Expand DevPanel' : 'Minimize DevPanel';
 			expect(toolbar.isMinimized).toBe(minimized);
@@ -125,7 +126,7 @@ describe('Toolbar', () => {
 		expect(widget.destroy).not.toHaveBeenCalled();
 
 		toolbar.clear();
-		expect(root().children).toEqual([button]);
+		expect(root().children).toEqual([toolbar.dragHandle, button]);
 		button.dispatchEvent(new Event('click'));
 		expect(root().classList.contains('minimized')).toBe(false);
 		expect(widget.destroy).toHaveBeenCalledTimes(1);

@@ -1,4 +1,4 @@
-import { Minus, Terminal } from "lucide";
+import { GripVertical, Minus, Terminal } from "lucide";
 import { createIcon } from "../components/icon";
 import type { ToolbarWidget } from "./toolbar-widget";
 
@@ -9,6 +9,7 @@ interface RegisteredWidget {
 
 export class Toolbar {
 	readonly element: HTMLElement;
+	readonly dragHandle: HTMLElement;
 
 	private readonly widgets = new Map<string, RegisteredWidget>();
 	private readonly minimizeButton: HTMLButtonElement;
@@ -16,6 +17,12 @@ export class Toolbar {
 	constructor() {
 		this.element = document.createElement('div');
 		this.element.classList.add('toolbar');
+
+		this.dragHandle = document.createElement('div');
+		this.dragHandle.classList.add('toolbar-grip');
+		this.dragHandle.title = 'Move DevPanel';
+		this.dragHandle.appendChild(createIcon(GripVertical));
+		this.element.appendChild(this.dragHandle);
 
 		this.minimizeButton = this.createMinimizeButton();
 		this.element.appendChild(this.minimizeButton);

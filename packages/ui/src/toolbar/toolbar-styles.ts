@@ -12,6 +12,32 @@ export const toolbarStyles = `
 		user-select: none;
 	}
 
+	.toolbar-grip {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: 0 0 26px;
+		height: 100%;
+		color: var(--dev-panel-color-text-muted);
+		border-radius: var(--dev-panel-radius-small);
+		cursor: grab;
+		touch-action: none;
+	}
+
+	.toolbar-grip:hover,
+	.toolbar-grip:active {
+		color: var(--dev-panel-color-text);
+		background: var(--dev-panel-color-hover);
+	}
+
+	.toolbar-grip:active {
+		cursor: grabbing;
+	}
+
+	.toolbar-grip > svg {
+		pointer-events: none;
+	}
+
 	.toolbar-widget,
 	.toolbar-minimize-button {
 		display: inline-flex;

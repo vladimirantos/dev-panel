@@ -1,4 +1,5 @@
 import { Terminal } from "lucide";
+import { Draggable } from "./behaviors/draggable";
 import { createIcon } from "./components/icon";
 import { styles } from "./styles";
 import { Toolbar } from "./toolbar/toolbar";
@@ -7,6 +8,7 @@ export class DevPanelUI {
 	private readonly host: HTMLElement;
 	private readonly shadowRoot: ShadowRoot;
 	private readonly toolbar = new Toolbar();
+	private draggable?: Draggable;
 
 	get isMounted(): boolean {
 		return this.host.isConnected;
@@ -31,9 +33,12 @@ export class DevPanelUI {
 		}
 
 		document.body.appendChild(this.host);
+		this.draggable ??= new Draggable(this.host, this.toolbar.dragHandle);
 	}
 
 	unmount(): void {
+		this.draggable?.destroy();
+		delete this.draggable;
 		this.host.remove();
 	}
 
