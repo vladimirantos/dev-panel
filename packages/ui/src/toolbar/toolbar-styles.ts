@@ -12,7 +12,8 @@ export const toolbarStyles = `
 		user-select: none;
 	}
 
-	.toolbar-widget {
+	.toolbar-widget,
+	.toolbar-minimize-button {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -31,25 +32,43 @@ export const toolbarStyles = `
 		color: var(--dev-panel-color-accent);
 	}
 
+	.toolbar-minimize-button {
+		width: 26px;
+		padding: 0;
+		color: var(--dev-panel-color-text-muted);
+	}
+
+	.toolbar.minimized > :not(.toolbar-minimize-button) {
+		display: none;
+	}
+
+	.toolbar.minimized .toolbar-minimize-button {
+		color: var(--dev-panel-color-accent);
+	}
+
 	.icon {
 		display: block;
 		flex-shrink: 0;
 	}
 
+	button.toolbar-minimize-button,
 	button.toolbar-widget {
 		cursor: pointer;
 		transition: background-color 120ms ease;
 	}
 
+	button.toolbar-minimize-button:hover,
 	button.toolbar-widget:hover {
 		background: var(--dev-panel-color-hover);
 	}
 
+	button.toolbar-minimize-button:active,
 	button.toolbar-widget:active,
-	button.toolbar-widget[aria-expanded="true"] {
+	button.toolbar-widget:not(.toolbar-minimize-button)[aria-expanded="true"] {
 		background: var(--dev-panel-color-active);
 	}
 
+	button.toolbar-minimize-button:focus-visible,
 	button.toolbar-widget:focus-visible {
 		outline: 2px solid var(--dev-panel-color-accent);
 		outline-offset: -2px;

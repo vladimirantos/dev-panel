@@ -1,3 +1,5 @@
+import { Minus, Terminal } from "lucide";
+import { createIcon } from "../components/icon";
 import type { ToolbarWidget } from "./toolbar-widget";
 
 interface RegisteredWidget {
@@ -9,10 +11,31 @@ export class Toolbar {
 	readonly element: HTMLElement;
 
 	private readonly widgets = new Map<string, RegisteredWidget>();
+	private readonly minimizeButton: HTMLButtonElement;
 
 	constructor() {
 		this.element = document.createElement('div');
 		this.element.classList.add('toolbar');
+
+		this.minimizeButton = this.createMinimizeButton();
+		this.element.appendChild(this.minimizeButton);
+		this.updateMinimizeButton();
+	}
+
+	get isMinimized(): boolean {
+		return this.element.classList.contains('minimized');
+	}
+
+	minimize(): void {
+		this.setMinimized(true);
+	}
+
+	expand(): void {
+		this.setMinimized(false);
+	}
+
+	toggle(): void {
+		this.setMinimized(!this.isMinimized);
 	}
 
 	addWidget(widget: ToolbarWidget): void {
@@ -25,7 +48,7 @@ export class Toolbar {
 		}
 
 		const element = this.createWidgetElement(widget);
-		this.element.appendChild(element);
+		this.element.insertBefore(element, this.minimizeButton);
 		this.widgets.set(widget.id, { widget, element });
 	}
 
@@ -77,5 +100,32 @@ export class Toolbar {
 		element.appendChild(widget.render());
 
 		return element;
+	}
+
+	private createMinimizeButton(): HTMLButtonElement {
+		const button = document.createElement('button');
+		button.classList.add('toolbar-minimize-button');
+		button.type = 'button';
+		button.addEventListener('click', () => this.toggle());
+		return button;
+	}
+
+	private setMinimized(value: boolean): void {
+		if (this.isMinimized === value) {
+			return;
+		}
+
+		this.element.classList.toggle('minimized', value);
+		this.updateMinimizeButton();
+	}
+
+	private updateMinimizeButton(): void {
+		const minimized = this.isMinimized;
+		const title = minimized ? 'Expand DevPanel' : 'Minimize DevPanel';
+
+		this.minimizeButton.title = title;
+		this.minimizeButton.setAttribute('aria-label', title);
+		this.minimizeButton.setAttribute('aria-expanded', String(!minimized));
+		this.minimizeButton.replaceChildren(createIcon(minimized ? Terminal : Minus, 18));
 	}
 }

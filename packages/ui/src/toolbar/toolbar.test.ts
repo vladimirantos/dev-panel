@@ -1,17 +1,51 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Minus, Terminal } from "lucide";
+import { createIcon } from "../components/icon";
 import { Toolbar } from "./toolbar";
 
+vi.mock("../components/icon", () => ({
+	createIcon: vi.fn(() => document.createElement('svg'))
+}));
+
 class TestElement extends EventTarget {
-	classList = { add: vi.fn() };
+	private classes = new Set<string>();
+	classList = {
+		add: vi.fn((...names: string[]) => names.forEach(name => this.classes.add(name))),
+		contains: (name: string) => this.classes.has(name),
+		toggle: (name: string, force = !this.classes.has(name)) => {
+			if (force) {
+				this.classes.add(name);
+			} else {
+				this.classes.delete(name);
+			}
+			return force;
+		}
+	};
 	dataset: Record<string, string> = {};
 	title = '';
-	appendChild = vi.fn();
+	children: TestElement[] = [];
+	appendChild = vi.fn((child: TestElement) => this.insertBefore(child, null));
+	insertBefore(child: TestElement, anchor: TestElement | null) {
+		const index = anchor ? this.children.indexOf(anchor) : this.children.length;
+		if (index < 0) {
+			throw new Error('Missing anchor');
+		}
+		this.children.splice(index, 0, child);
+		child.remove.mockImplementation(() => {
+			this.children = this.children.filter(item => item !== child);
+		});
+		return child;
+	}
 	remove = vi.fn();
 }
 
 class TestButton extends TestElement {
 	type = '';
-	setAttribute = vi.fn();
+	attributes = new Map<string, string>();
+	setAttribute = vi.fn((name: string, value: string) => this.attributes.set(name, value));
+	replaceChildren = vi.fn((...children: TestElement[]) => {
+		this.children = children;
+	});
 }
 
 describe('Toolbar', () => {
@@ -27,6 +61,7 @@ describe('Toolbar', () => {
 
 	afterEach(() => {
 		vi.unstubAllGlobals();
+		vi.clearAllMocks();
 	});
 
 	function createWidget(id = 'errors') {
@@ -34,8 +69,67 @@ describe('Toolbar', () => {
 	}
 
 	function getWrapper(): TestElement {
-		return vi.mocked(toolbar.element.appendChild).mock.calls[0]![0] as unknown as TestElement;
+		return root().children.find(child => child.dataset.widgetId === 'errors')!;
 	}
+
+	function root(): TestElement {
+		return toolbar.element as unknown as TestElement;
+	}
+
+	it('keeps the same toggle last across registration and clearing', () => {
+		const button = root().children[0];
+		expect(button).toBeInstanceOf(TestButton);
+		toolbar.addWidget(createWidget());
+		toolbar.addWidget(createWidget('apps'));
+		expect(root().children.map(child => child.dataset.widgetId)).toEqual(['errors', 'apps', undefined]);
+		expect(root().children.at(-1)).toBe(button);
+		toolbar.clear();
+		toolbar.addWidget(createWidget());
+		expect(root().children).toHaveLength(2);
+		expect(root().children.at(-1)).toBe(button);
+	});
+
+	it('keeps the icon and accessible state in sync without redundant renders', () => {
+		const button = root().children[0] as TestButton;
+		function check(minimized: boolean) {
+			const title = minimized ? 'Expand DevPanel' : 'Minimize DevPanel';
+			expect(toolbar.isMinimized).toBe(minimized);
+			expect(button.title).toBe(title);
+			expect(button.attributes.get('aria-label')).toBe(title);
+			expect(button.attributes.get('aria-expanded')).toBe(String(!minimized));
+			expect(createIcon).toHaveBeenLastCalledWith(minimized ? Terminal : Minus, 18);
+			expect(button.children).toHaveLength(1);
+		}
+
+		check(false);
+		toolbar.minimize();
+		toolbar.minimize();
+		check(true);
+		toolbar.expand();
+		toolbar.expand();
+		check(false);
+		expect(button.replaceChildren).toHaveBeenCalledTimes(3);
+		toolbar.toggle();
+		check(true);
+		button.dispatchEvent(new Event('click'));
+		check(false);
+	});
+
+	it('toggles without destroying widgets and remains usable after clear', () => {
+		const widget = createWidget();
+		toolbar.addWidget(widget);
+		const button = root().children.find(child => child.classList.contains('toolbar-minimize-button'))!;
+		button.dispatchEvent(new Event('click'));
+		expect(root().classList.contains('minimized')).toBe(true);
+		expect(toolbar.hasWidget(widget.id)).toBe(true);
+		expect(widget.destroy).not.toHaveBeenCalled();
+
+		toolbar.clear();
+		expect(root().children).toEqual([button]);
+		button.dispatchEvent(new Event('click'));
+		expect(root().classList.contains('minimized')).toBe(false);
+		expect(widget.destroy).toHaveBeenCalledTimes(1);
+	});
 
 	it('wraps informational content without a button', () => {
 		const widget = createWidget();
@@ -77,7 +171,7 @@ describe('Toolbar', () => {
 		const widget = createWidget();
 		widget.render.mockImplementationOnce(() => { throw new Error('Render failed'); });
 		expect(() => toolbar.addWidget(widget)).toThrow('Render failed');
-		expect(toolbar.element.appendChild).not.toHaveBeenCalled();
+		expect(root().children.some(child => child.dataset.widgetId === widget.id)).toBe(false);
 		toolbar.addWidget(widget);
 		expect(toolbar.hasWidget(widget.id)).toBe(true);
 		expect(() => toolbar.addWidget(widget)).toThrow(/already added/);
@@ -88,10 +182,11 @@ describe('Toolbar', () => {
 		const widget = createWidget();
 		const destroy = vi.fn(() => toolbar.removeWidget(widget.id));
 		toolbar.addWidget({ ...widget, destroy });
+		const wrapper = getWrapper();
 		expect(toolbar.removeWidget(widget.id)).toBe(true);
 		expect(destroy).toHaveReturnedWith(false);
 		expect(toolbar.removeWidget(widget.id)).toBe(false);
-		expect(getWrapper().remove).toHaveBeenCalledTimes(1);
+		expect(wrapper.remove).toHaveBeenCalledTimes(1);
 		expect(destroy).toHaveBeenCalledTimes(1);
 	});
 
