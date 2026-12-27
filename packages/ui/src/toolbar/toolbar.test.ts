@@ -76,6 +76,16 @@ describe('Toolbar', () => {
 		return toolbar.element as unknown as TestElement;
 	}
 
+	it('reports only actual changes after updating the toolbar', () => {
+		const changed = vi.fn((value: boolean) => [value, toolbar.isMinimized]);
+		toolbar = new Toolbar(changed);
+		toolbar.expand();
+		toolbar.minimize();
+		toolbar.minimize();
+		toolbar.toggle();
+		expect(changed.mock.results.map(result => result.value)).toEqual([[true, true], [false, false]]);
+	});
+
 	it('keeps the same toggle last across registration and clearing', () => {
 		const button = root().children.at(-1);
 		expect(button).toBeInstanceOf(TestButton);

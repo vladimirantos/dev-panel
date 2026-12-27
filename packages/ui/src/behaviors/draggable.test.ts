@@ -13,13 +13,14 @@ function setup() {
 		hasPointerCapture: vi.fn(() => true),
 		releasePointerCapture: vi.fn()
 	});
-	const drag = new Draggable(element as unknown as HTMLElement, handle as unknown as HTMLElement);
+	const onDragEnd = vi.fn();
+	const drag = new Draggable(element as unknown as HTMLElement, handle as unknown as HTMLElement, onDragEnd);
 	function send(type: string, options: Partial<PointerEvent> = {}) {
 		handle.dispatchEvent(Object.assign(new Event(type), {
 			pointerId: 1, isPrimary: true, button: 0, clientX: 110, clientY: 62, ...options
 		}));
 	}
-	return { element, handle, drag, send };
+	return { element, handle, drag, send, onDragEnd };
 }
 
 describe('Draggable', () => {
@@ -73,5 +74,44 @@ describe('Draggable', () => {
 		expect(handle.releasePointerCapture).toHaveBeenCalledExactlyOnceWith(1);
 		expect(element.style.inset).toBe('');
 		expect(drag.isDragging()).toBe(false);
+	});
+});
+
+describe('Drag completion', () => {
+	it('reports the final clamped position only once on release', () => {
+		const { send, onDragEnd } = setup();
+		send('pointerdown');
+		send('pointermove', { clientX: 200 });
+		send('pointermove', { clientX: 900, clientY: 100 });
+		expect(onDragEnd).not.toHaveBeenCalled();
+		send('pointerup');
+		send('lostpointercapture');
+		expect(onDragEnd).toHaveBeenCalledExactlyOnceWith({ x: 600, y: 88 });
+	});
+
+	it('ignores a click and a drag back to the original position', () => {
+		const { send, element, onDragEnd } = setup();
+		send('pointerdown');
+		send('pointerup');
+		send('pointerdown');
+		send('pointermove', { clientX: 300 });
+		send('pointermove');
+		send('pointerup');
+		expect(onDragEnd).not.toHaveBeenCalled();
+		expect(element.style.inset).toBe('');
+	});
+
+	it.each(['pointercancel', 'lostpointercapture', 'destroy'])('rolls back on %s', reason => {
+		const { send, drag, element, onDragEnd } = setup();
+		element.style.inset = '50px auto auto 100px';
+		send('pointerdown');
+		send('pointermove', { clientX: 300 });
+		if (reason === 'destroy') {
+			drag.destroy();
+		} else {
+			send(reason);
+		}
+		expect(element.style.inset).toBe('50px auto auto 100px');
+		expect(onDragEnd).not.toHaveBeenCalled();
 	});
 });

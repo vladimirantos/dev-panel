@@ -1,7 +1,23 @@
-export class Draggable {
-	private drag?: { pointerId: number; offsetX: number; offsetY: number; listeners: AbortController };
+import { applyPosition, type Position } from "../geometry/position";
 
-	constructor(private readonly element: HTMLElement, private readonly handle: HTMLElement = element) {
+interface Drag {
+	pointerId: number;
+	offsetX: number;
+	offsetY: number;
+	start: Position;
+	initialInset: string;
+	position?: Position;
+	listeners: AbortController;
+}
+
+export class Draggable {
+	private drag?: Drag;
+
+	constructor(
+		private readonly element: HTMLElement,
+		private readonly handle: HTMLElement = element,
+		private readonly onDragEnd?: (position: Position) => void
+	) {
 		this.handle.addEventListener('pointerdown', this.startDragging);
 	}
 
@@ -19,6 +35,8 @@ export class Draggable {
 		this.handle.setPointerCapture(event.pointerId);
 		this.drag = {
 			pointerId: event.pointerId,
+			start: { x: rect.left, y: rect.top },
+			initialInset: this.element.style.inset,
 			offsetX: event.clientX - rect.left,
 			offsetY: event.clientY - rect.top,
 			listeners
@@ -37,12 +55,10 @@ export class Draggable {
 			return;
 		}
 
-		const viewport = this.element.ownerDocument.documentElement;
-		const { width, height } = this.element.getBoundingClientRect();
-		const x = Math.max(0, Math.min(event.clientX - this.drag.offsetX, viewport.clientWidth - width));
-		const y = Math.max(0, Math.min(event.clientY - this.drag.offsetY, viewport.clientHeight - height));
-
-		this.element.style.inset = `${y}px auto auto ${x}px`;
+		this.drag.position = applyPosition(this.element, {
+			x: event.clientX - this.drag.offsetX,
+			y: event.clientY - this.drag.offsetY
+		});
 	};
 
 	private readonly stopDragging = (event?: PointerEvent): void => {
@@ -50,13 +66,24 @@ export class Draggable {
 			return;
 		}
 
-		const { pointerId, listeners } = this.drag;
+		const { pointerId, listeners, start, position, initialInset } = this.drag;
 		delete this.drag;
 		listeners.abort();
 		this.element.classList.remove('dragging');
 		if (this.handle.hasPointerCapture(pointerId)) {
 			this.handle.releasePointerCapture(pointerId);
 		}
+
+		if (!position) {
+			return;
+		}
+
+		if (event?.type !== 'pointerup' || (position.x === start.x && position.y === start.y)) {
+			this.element.style.inset = initialInset;
+			return;
+		}
+
+		this.onDragEnd?.(position);
 	};
 
 	destroy(): void {

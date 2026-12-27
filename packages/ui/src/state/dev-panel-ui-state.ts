@@ -1,4 +1,6 @@
+import type { Position } from "../geometry/position";
+
 export interface DevPanelUIState {
 	readonly isMinimized: boolean;
-	readonly position?: Readonly<{ x: number; y: number }>;
+	readonly position?: Position;
 }

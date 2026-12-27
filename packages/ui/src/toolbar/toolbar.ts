@@ -14,7 +14,7 @@ export class Toolbar {
 	private readonly widgets = new Map<string, RegisteredWidget>();
 	private readonly minimizeButton: HTMLButtonElement;
 
-	constructor() {
+	constructor(private readonly onMinimizedChange?: (minimized: boolean) => void) {
 		this.element = document.createElement('div');
 		this.element.classList.add('toolbar');
 
@@ -124,6 +124,7 @@ export class Toolbar {
 
 		this.element.classList.toggle('minimized', value);
 		this.updateMinimizeButton();
+		this.onMinimizedChange?.(value);
 	}
 
 	private updateMinimizeButton(): void {
