@@ -4,6 +4,8 @@ export const toolbarStyles = `
 		align-items: center;
 		gap: 2px;
 		height: 36px;
+		overflow-x: auto;
+		scrollbar-width: none;
 		padding: 4px;
 		background: var(--dev-panel-color-background);
 		border: 1px solid var(--dev-panel-color-border);

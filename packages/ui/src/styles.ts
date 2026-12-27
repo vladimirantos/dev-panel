@@ -7,6 +7,8 @@ export const styles = `
 	:host {
 		all: initial;
 		position: fixed;
+		width: max-content;
+		max-width: calc(100% - 16px);
 		right: 16px;
 		bottom: 16px;
 		z-index: 2147483647;

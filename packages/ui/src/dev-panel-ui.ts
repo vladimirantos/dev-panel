@@ -16,6 +16,20 @@ export class DevPanelUI {
 		}
 	});
 	private readonly stateStorage = new DevPanelUIStateStorage();
+	private frameId: number | undefined;
+	private readonly schedulePositionUpdate = (): void => {
+		if (!this.isMounted || !this.position || this.frameId !== undefined) {
+			return;
+		}
+
+		this.frameId = requestAnimationFrame(() => {
+			this.frameId = undefined;
+			if (this.isMounted && !this.draggable?.isDragging()) {
+				this.applyPosition();
+			}
+		});
+	};
+	private readonly resizeObserver = new ResizeObserver(this.schedulePositionUpdate);
 	private position: Position | undefined;
 	private draggable?: Draggable;
 
@@ -48,9 +62,20 @@ export class DevPanelUI {
 			this.position = position;
 			this.saveState();
 		});
+		window.addEventListener('resize', this.schedulePositionUpdate);
+		this.toolbar.dragHandle.addEventListener('lostpointercapture', this.schedulePositionUpdate);
+		this.resizeObserver.observe(this.host);
 	}
 
 	unmount(): void {
+		window.removeEventListener('resize', this.schedulePositionUpdate);
+		this.toolbar.dragHandle.removeEventListener('lostpointercapture', this.schedulePositionUpdate);
+		this.resizeObserver.disconnect();
+		if (this.frameId !== undefined) {
+			cancelAnimationFrame(this.frameId);
+			this.frameId = undefined;
+		}
+
 		this.draggable?.destroy();
 		delete this.draggable;
 		this.host.remove();
