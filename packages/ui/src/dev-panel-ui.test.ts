@@ -5,6 +5,8 @@ import { Draggable } from "./behaviors/draggable";
 
 vi.mock("./toolbar/toolbar", () => ({
 	Toolbar: vi.fn(class {
+		popover = { element: {} };
+		closePopover = vi.fn();
 		dragHandle = new EventTarget();
 		isMinimized = false;
 		addWidget = vi.fn();
@@ -150,4 +152,10 @@ it('cancels frame zero, detaches listeners and resumes after remount', () => {
 	resize();
 	expect(frames.size).toBe(1);
 	ui.unmount();
+});
+
+it('closes the active popover on unmount', () => {
+	const { ui, toolbar } = setup(null);
+	ui.unmount();
+	expect(toolbar.closePopover).toHaveBeenCalledOnce();
 });

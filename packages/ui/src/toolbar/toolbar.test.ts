@@ -21,6 +21,11 @@ class TestElement extends EventTarget {
 			return force;
 		}
 	};
+	hidden = false;
+	shadowRoot?: TestElement;
+	attachShadow() {
+		return this.shadowRoot = new TestElement();
+	}
 	dataset: Record<string, string> = {};
 	title = '';
 	children: TestElement[] = [];
@@ -36,6 +41,9 @@ class TestElement extends EventTarget {
 		});
 		return child;
 	}
+	replaceChildren = vi.fn((...children: TestElement[]) => {
+		this.children = children;
+	});
 	remove = vi.fn();
 }
 
@@ -43,9 +51,6 @@ class TestButton extends TestElement {
 	type = '';
 	attributes = new Map<string, string>();
 	setAttribute = vi.fn((name: string, value: string) => this.attributes.set(name, value));
-	replaceChildren = vi.fn((...children: TestElement[]) => {
-		this.children = children;
-	});
 }
 
 describe('Toolbar', () => {
@@ -67,6 +72,69 @@ describe('Toolbar', () => {
 	function createWidget(id = 'errors') {
 		return { id, title: 'Errors', render: vi.fn(() => document.createElement('span')), destroy: vi.fn() };
 	}
+
+	function addPopover(id: string) {
+		const renderPopover = vi.fn(() => document.createElement('section'));
+		toolbar.addWidget({ ...createWidget(id), renderPopover });
+		const button = root().children.find(child => child.dataset.widgetId === id) as TestButton;
+		return {
+			renderPopover,
+			click: () => button.dispatchEvent(new Event('click')),
+			expanded: () => button.attributes.get('aria-expanded')
+		};
+	}
+
+	it('renders on demand, switches the shared content and toggles closed', () => {
+		const first = addPopover('first');
+		const second = addPopover('second');
+		const container = toolbar.popover.element as unknown as TestElement;
+		const content = container.children[0]!.shadowRoot!;
+		expect(first.expanded()).toBe('false');
+		first.click();
+		expect(first.expanded()).toBe('true');
+		expect(toolbar.popover.isOpen).toBe(true);
+		expect(second.renderPopover).not.toHaveBeenCalled();
+		second.click();
+		expect(first.expanded()).toBe('false');
+		expect(second.expanded()).toBe('true');
+		expect(content.children[0]).toBe(second.renderPopover.mock.results[0]!.value);
+		second.click();
+		expect(second.expanded()).toBe('false');
+		expect(toolbar.popover.isOpen).toBe(false);
+		expect(content.children).toHaveLength(0);
+		second.click();
+		expect(second.renderPopover).toHaveBeenCalledTimes(2);
+	});
+
+	it.each(['remove', 'clear', 'minimize'])('closes the active widget on %s', action => {
+		const active = addPopover('active');
+		addPopover('other');
+		active.click();
+		toolbar.removeWidget('other');
+		expect(toolbar.popover.isOpen).toBe(true);
+		if (action === 'remove') {
+			toolbar.removeWidget('active');
+		} else if (action === 'clear') {
+			toolbar.clear();
+		} else {
+			toolbar.minimize();
+		}
+		expect(toolbar.popover.isOpen).toBe(false);
+		expect(active.expanded()).toBe('false');
+	});
+
+	it('recovers after a plugin fails to render', () => {
+		const first = addPopover('first');
+		const second = addPopover('second');
+		first.click();
+		second.renderPopover.mockImplementationOnce(() => { throw new Error('Failed'); });
+		second.click();
+		expect(toolbar.popover.isOpen).toBe(false);
+		expect(first.expanded()).toBe('false');
+		expect(second.expanded()).toBe('false');
+		second.click();
+		expect(toolbar.popover.isOpen).toBe(true);
+	});
 
 	function getWrapper(): TestElement {
 		return root().children.find(child => child.dataset.widgetId === 'errors')!;

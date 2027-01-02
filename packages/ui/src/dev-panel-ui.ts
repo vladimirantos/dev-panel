@@ -44,7 +44,16 @@ export class DevPanelUI {
 		this.toolbar.addWidget({
 			id: 'dev-panel',
 			title: 'DevPanel',
-			render: () => createIcon(Terminal, 18)
+			render: () => createIcon(Terminal, 18),
+			renderPopover: () => {
+				const content = document.createElement('div');
+				const title = document.createElement('strong');
+				title.textContent = 'DevPanel';
+				const description = document.createElement('div');
+				description.textContent = 'Developer diagnostics and debugging tools';
+				content.append(title, description);
+				return content;
+			}
 		});
 
 		this.render();
@@ -68,6 +77,7 @@ export class DevPanelUI {
 	}
 
 	unmount(): void {
+		this.toolbar.closePopover();
 		window.removeEventListener('resize', this.schedulePositionUpdate);
 		this.toolbar.dragHandle.removeEventListener('lostpointercapture', this.schedulePositionUpdate);
 		this.resizeObserver.disconnect();
@@ -85,7 +95,7 @@ export class DevPanelUI {
 		const style = document.createElement('style');
 		style.textContent = styles;
 
-		this.shadowRoot.replaceChildren(style, this.toolbar.element);
+		this.shadowRoot.replaceChildren(style, this.toolbar.element, this.toolbar.popover.element);
 	}
 
 	private saveState(): void {

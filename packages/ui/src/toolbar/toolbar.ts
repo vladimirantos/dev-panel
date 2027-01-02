@@ -1,5 +1,6 @@
 import { GripVertical, Minus, Terminal } from "lucide";
 import { createIcon } from "../components/icon";
+import { Popover } from "../popover/popover";
 import type { ToolbarWidget } from "./toolbar-widget";
 
 interface RegisteredWidget {
@@ -10,6 +11,8 @@ interface RegisteredWidget {
 export class Toolbar {
 	readonly element: HTMLElement;
 	readonly dragHandle: HTMLElement;
+	readonly popover = new Popover();
+	private activeWidget?: RegisteredWidget;
 
 	private readonly widgets = new Map<string, RegisteredWidget>();
 	private readonly minimizeButton: HTMLButtonElement;
@@ -69,6 +72,10 @@ export class Toolbar {
 			return false;
 		}
 
+		if (registeredWidget === this.activeWidget) {
+			this.closePopover();
+		}
+
 		this.widgets.delete(id);
 		registeredWidget.element.remove();
 
@@ -87,6 +94,43 @@ export class Toolbar {
 		}
 	}
 
+	closePopover(): void {
+		this.activeWidget?.element.setAttribute('aria-expanded', 'false');
+		delete this.activeWidget;
+		this.popover.close();
+	}
+
+	private togglePopover(id: string): void {
+		const registered = this.widgets.get(id);
+		if (!registered || this.isMinimized) {
+			return;
+		}
+
+		if (registered === this.activeWidget) {
+			this.closePopover();
+		} else {
+			this.openPopover(registered);
+		}
+	}
+
+	private openPopover(registered: RegisteredWidget): void {
+		const { widget, element } = registered;
+		this.closePopover();
+
+		try {
+			const content = widget.renderPopover?.();
+			if (!content || this.isMinimized || this.widgets.get(widget.id) !== registered) {
+				return;
+			}
+
+			this.popover.open(content);
+			this.activeWidget = registered;
+			element.setAttribute('aria-expanded', 'true');
+		} catch {
+			this.closePopover();
+		}
+	}
+
 	private createWidgetElement(widget: ToolbarWidget): HTMLElement {
 		const interactive = widget.onClick || widget.renderPopover;
 		const element = document.createElement(interactive ? 'button' : 'div');
@@ -100,7 +144,10 @@ export class Toolbar {
 			element.setAttribute('aria-label', widget.title);
 		}
 
-		if (widget.onClick) {
+		if (widget.renderPopover) {
+			element.setAttribute('aria-expanded', 'false');
+			element.addEventListener('click', () => this.togglePopover(widget.id));
+		} else if (widget.onClick) {
 			element.addEventListener('click', () => widget.onClick?.());
 		}
 
@@ -120,6 +167,10 @@ export class Toolbar {
 	private setMinimized(value: boolean): void {
 		if (this.isMinimized === value) {
 			return;
+		}
+
+		if (value) {
+			this.closePopover();
 		}
 
 		this.element.classList.toggle('minimized', value);
