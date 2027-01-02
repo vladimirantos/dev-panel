@@ -1,3 +1,4 @@
+import { popoverStyles } from "./popover/popover-styles";
 import { theme } from "./theme";
 import { toolbarStyles } from "./toolbar/toolbar-styles";
 
@@ -23,4 +24,5 @@ export const styles = `
 	}
 
 	${toolbarStyles}
+	${popoverStyles}
 `;
