@@ -123,7 +123,7 @@ export class Toolbar {
 				return;
 			}
 
-			this.popover.open(content);
+			this.popover.open(content, element, this.element);
 			this.activeWidget = registered;
 			element.setAttribute('aria-expanded', 'true');
 		} catch {

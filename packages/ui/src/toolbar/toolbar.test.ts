@@ -57,6 +57,10 @@ describe('Toolbar', () => {
 	let toolbar: Toolbar;
 
 	beforeEach(() => {
+		vi.stubGlobal('ResizeObserver', class {
+			observe = vi.fn();
+			disconnect = vi.fn();
+		});
 		vi.stubGlobal('HTMLButtonElement', TestButton);
 		vi.stubGlobal('document', {
 			createElement: (tag: string) => tag === 'button' ? new TestButton() : new TestElement()

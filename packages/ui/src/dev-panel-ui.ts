@@ -18,7 +18,7 @@ export class DevPanelUI {
 	private readonly stateStorage = new DevPanelUIStateStorage();
 	private frameId: number | undefined;
 	private readonly schedulePositionUpdate = (): void => {
-		if (!this.isMounted || !this.position || this.frameId !== undefined) {
+		if (!this.isMounted || (!this.position && !this.toolbar.popover.isOpen) || this.frameId !== undefined) {
 			return;
 		}
 
@@ -26,6 +26,9 @@ export class DevPanelUI {
 			this.frameId = undefined;
 			if (this.isMounted && !this.draggable?.isDragging()) {
 				this.applyPosition();
+				if (this.toolbar.popover.isOpen) {
+					this.toolbar.popover.updatePosition();
+				}
 			}
 		});
 	};

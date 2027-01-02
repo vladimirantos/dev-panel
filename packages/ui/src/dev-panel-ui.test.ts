@@ -5,7 +5,7 @@ import { Draggable } from "./behaviors/draggable";
 
 vi.mock("./toolbar/toolbar", () => ({
 	Toolbar: vi.fn(class {
-		popover = { element: {}, isOpen: false };
+		popover = { element: {}, isOpen: false, updatePosition: vi.fn() };
 		closePopover = vi.fn(() => { this.popover.isOpen = false; });
 		dragHandle = new EventTarget();
 		isMinimized = false;
@@ -221,4 +221,13 @@ it('removes document handlers on unmount and restores them on remount', () => {
 	ui.mount();
 	document.dispatchEvent(new Event('pointerdown'));
 	expect(toolbar.closePopover).toHaveBeenCalledOnce();
+});
+
+it('repositions an open popover on resize even at the default CSS anchor', () => {
+	const { toolbar, resize, flush } = setup(null);
+	openPopover(toolbar);
+	resize();
+	resize();
+	flush();
+	expect(toolbar.popover.updatePosition).toHaveBeenCalledOnce();
 });
