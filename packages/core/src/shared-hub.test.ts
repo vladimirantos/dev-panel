@@ -23,6 +23,43 @@ describe('Shared DevPanel hub', () => {
 		vi.resetModules();
 	});
 
+	it('exposes only diagnostic operations through the public entry point', async () => {
+		const { getDevPanelDiagnostics } = await import("./index");
+		const diagnostics = getDevPanelDiagnostics();
+		expect(Object.keys(diagnostics).sort()).toEqual(['getApplications', 'getEvents', 'subscribe']);
+		expect(diagnostics).not.toHaveProperty('publish');
+		expect(diagnostics).not.toHaveProperty('clearEvents');
+		expect(diagnostics).not.toHaveProperty('unregister');
+	});
+
+	it('reads applications and history from a separately loaded copy', async () => {
+		const { getDevPanelDiagnostics } = await import("./index");
+		const { getApplications, getEvents } = getDevPanelDiagnostics();
+		const { createDevPanel } = await loadCopy();
+		const app = { id: 'shell', name: 'Shell' };
+		const panel = createDevPanel(app);
+		const event = panel.info('Ready');
+		expect(getApplications()).toEqual([app]);
+		expect(getEvents()).toEqual([event]);
+		panel.destroy();
+		expect(getApplications()).toEqual([]);
+		expect(getEvents()).toEqual([event]);
+	});
+
+	it('forwards append and clear until the consumer unsubscribes', async () => {
+		const { createDevPanel, getDevPanelDiagnostics } = await import("./index");
+		const { getDevPanelHub } = await import("./hub/dev-panel-hub");
+		const panel = createDevPanel({ id: 'shell', name: 'Shell' });
+		const { subscribe } = getDevPanelDiagnostics();
+		const listener = vi.fn();
+		const unsubscribe = subscribe(listener);
+		const event = panel.info('Ready');
+		getDevPanelHub().clearEvents();
+		unsubscribe();
+		panel.info('Ignored');
+		expect(listener.mock.calls).toEqual([[{ type: 'append', event }], [{ type: 'clear' }]]);
+	});
+
 	it('creates one hub lazily across independent module loads', async () => {
 		const first = await loadCopy();
 		const second = await loadCopy();
