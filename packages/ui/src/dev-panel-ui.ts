@@ -32,6 +32,7 @@ export class DevPanelUI {
 	private readonly resizeObserver = new ResizeObserver(this.schedulePositionUpdate);
 	private position: Position | undefined;
 	private draggable?: Draggable;
+	private listeners?: AbortController;
 
 	get isMounted(): boolean {
 		return this.host.isConnected;
@@ -71,15 +72,26 @@ export class DevPanelUI {
 			this.position = position;
 			this.saveState();
 		});
-		window.addEventListener('resize', this.schedulePositionUpdate);
-		this.toolbar.dragHandle.addEventListener('lostpointercapture', this.schedulePositionUpdate);
+
+		this.listeners?.abort();
+		this.listeners = new AbortController();
+		const { signal } = this.listeners;
+		document.addEventListener('pointerdown', this.onDocumentPointerDown, { capture: true, signal });
+		document.addEventListener('keydown', this.onDocumentKeyDown, { signal });
+		window.addEventListener('resize', this.schedulePositionUpdate, { signal });
+		this.toolbar.dragHandle.addEventListener('pointerdown', () => {
+			if (this.draggable?.isDragging() && this.toolbar.popover.isOpen) {
+				this.toolbar.closePopover();
+			}
+		}, { signal });
+		this.toolbar.dragHandle.addEventListener('lostpointercapture', this.schedulePositionUpdate, { signal });
 		this.resizeObserver.observe(this.host);
 	}
 
 	unmount(): void {
+		this.listeners?.abort();
+		delete this.listeners;
 		this.toolbar.closePopover();
-		window.removeEventListener('resize', this.schedulePositionUpdate);
-		this.toolbar.dragHandle.removeEventListener('lostpointercapture', this.schedulePositionUpdate);
 		this.resizeObserver.disconnect();
 		if (this.frameId !== undefined) {
 			cancelAnimationFrame(this.frameId);
@@ -90,6 +102,18 @@ export class DevPanelUI {
 		delete this.draggable;
 		this.host.remove();
 	}
+
+	private readonly onDocumentPointerDown = (event: PointerEvent): void => {
+		if (this.toolbar.popover.isOpen && !event.composedPath().includes(this.host)) {
+			this.toolbar.closePopover();
+		}
+	};
+
+	private readonly onDocumentKeyDown = (event: KeyboardEvent): void => {
+		if (event.key === 'Escape' && !event.defaultPrevented && this.toolbar.popover.isOpen) {
+			this.toolbar.closePopover();
+		}
+	};
 
 	private render(): void {
 		const style = document.createElement('style');

@@ -5,8 +5,8 @@ import { Draggable } from "./behaviors/draggable";
 
 vi.mock("./toolbar/toolbar", () => ({
 	Toolbar: vi.fn(class {
-		popover = { element: {} };
-		closePopover = vi.fn();
+		popover = { element: {}, isOpen: false };
+		closePopover = vi.fn(() => { this.popover.isOpen = false; });
 		dragHandle = new EventTarget();
 		isMinimized = false;
 		addWidget = vi.fn();
@@ -26,7 +26,7 @@ afterEach(() => {
 function setup(state: unknown) {
 	const viewport = new EventTarget();
 	vi.stubGlobal('window', viewport);
-	const removeListener = vi.spyOn(viewport, 'removeEventListener');
+	const addListener = vi.spyOn(viewport, 'addEventListener');
 	const observe = vi.fn();
 	const disconnect = vi.fn();
 	let resizeHost!: () => void;
@@ -55,16 +55,16 @@ function setup(state: unknown) {
 		getBoundingClientRect: vi.fn(() => ({ width: 100, height: 36 })),
 		attachShadow: () => ({ replaceChildren: vi.fn() })
 	};
-	vi.stubGlobal('document', {
+	vi.stubGlobal('document', Object.assign(new EventTarget(), {
 		createElement: (tag: string) => tag === 'dev-panel' ? host : {},
 		body: { appendChild: () => { host.isConnected = true; } }
-	});
+	}));
 	const setItem = vi.fn();
 	vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(state), setItem });
 	const ui = new DevPanelUI();
 	ui.mount();
 	return {
-		ui, host, setItem, observe, disconnect, removeListener, resizeHost, frames, flush,
+		ui, host, setItem, observe, disconnect, addListener, resizeHost, frames, flush,
 		resize: () => viewport.dispatchEvent(new Event('resize')),
 		toolbar: vi.mocked(Toolbar).mock.instances[0]!,
 		drag: vi.mocked(Draggable).mock.instances[0]!
@@ -139,12 +139,12 @@ it('defers repositioning during capture until the drag ends', () => {
 });
 
 it('cancels frame zero, detaches listeners and resumes after remount', () => {
-	const { ui, resize, frames, disconnect, removeListener, observe, resizeHost } = setup(positioned);
+	const { ui, resize, frames, disconnect, addListener, observe, resizeHost } = setup(positioned);
 	resize();
 	expect(frames.has(0)).toBe(true);
 	ui.unmount();
 	expect(disconnect).toHaveBeenCalledOnce();
-	expect(removeListener).toHaveBeenCalledWith('resize', expect.any(Function));
+	expect(addListener.mock.calls[0]![2]).toMatchObject({ signal: { aborted: true } });
 	resizeHost();
 	expect(frames.size).toBe(0);
 	ui.mount();
@@ -157,5 +157,68 @@ it('cancels frame zero, detaches listeners and resumes after remount', () => {
 it('closes the active popover on unmount', () => {
 	const { ui, toolbar } = setup(null);
 	ui.unmount();
+	expect(toolbar.closePopover).toHaveBeenCalledOnce();
+});
+
+function openPopover(toolbar: Toolbar) {
+	Object.assign(toolbar.popover, { isOpen: true });
+}
+
+it('ignores pointer events from nested shadow roots and widget buttons', () => {
+	const { toolbar, host } = setup(null);
+	openPopover(toolbar);
+	for (const path of [[{}, {}, toolbar.popover.element, {}, host, document], [{}, toolbar.element, host, document]]) {
+		const event = new Event('pointerdown');
+		Object.assign(event, { composedPath: () => path });
+		document.dispatchEvent(event);
+	}
+	expect(toolbar.closePopover).not.toHaveBeenCalled();
+});
+
+it('closes on an outside press without blocking the application', () => {
+	const { toolbar } = setup(null);
+	openPopover(toolbar);
+	const listener = vi.fn();
+	document.addEventListener('pointerdown', listener);
+	const event = new Event('pointerdown', { cancelable: true });
+	expect(document.dispatchEvent(event)).toBe(true);
+	expect(listener).toHaveBeenCalledOnce();
+	expect(toolbar.closePopover).toHaveBeenCalledOnce();
+});
+
+it('only handles unconsumed Escape while open', () => {
+	const { toolbar } = setup(null);
+	const escape = () => Object.assign(new Event('keydown', { cancelable: true }), { key: 'Escape' });
+	document.dispatchEvent(escape());
+	openPopover(toolbar);
+	const handled = escape();
+	handled.preventDefault();
+	document.dispatchEvent(handled);
+	document.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Enter' }));
+	expect(toolbar.closePopover).not.toHaveBeenCalled();
+	expect(document.dispatchEvent(escape())).toBe(true);
+	expect(toolbar.closePopover).toHaveBeenCalledOnce();
+});
+
+it('closes when the grip starts a drag', () => {
+	const { toolbar, drag } = setup(null);
+	openPopover(toolbar);
+	toolbar.dragHandle.dispatchEvent(new Event('pointerdown'));
+	expect(toolbar.closePopover).not.toHaveBeenCalled();
+	vi.mocked(drag.isDragging).mockReturnValue(true);
+	toolbar.dragHandle.dispatchEvent(new Event('pointerdown'));
+	expect(toolbar.closePopover).toHaveBeenCalledOnce();
+});
+
+it('removes document handlers on unmount and restores them on remount', () => {
+	const { ui, toolbar } = setup(null);
+	ui.unmount();
+	vi.mocked(toolbar.closePopover).mockClear();
+	openPopover(toolbar);
+	document.dispatchEvent(new Event('pointerdown'));
+	document.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+	expect(toolbar.closePopover).not.toHaveBeenCalled();
+	ui.mount();
+	document.dispatchEvent(new Event('pointerdown'));
 	expect(toolbar.closePopover).toHaveBeenCalledOnce();
 });
